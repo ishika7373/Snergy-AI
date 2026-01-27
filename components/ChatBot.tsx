@@ -2,6 +2,10 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { ChatMessage, AnalysisResult } from '../types';
 import { sendChatMessage } from '../services/geminiService';
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import rehypeSanitize from "rehype-sanitize";
+import AIMessage from './Message';
 
 interface Props {
   formData: {
@@ -38,6 +42,9 @@ const ChatBot: React.FC<Props> = ({ formData, result, onUpdateForm, onTriggerAna
   const handleSend = async () => {
     if (!input.trim() || loading) return;
 
+    console.log("Input", input);
+    console.log("Form Data", formData);
+    console.log("Result", result);
     const userMsg: ChatMessage = { role: 'user', text: input, timestamp: Date.now() };
     setMessages(prev => [...prev, userMsg]);
     setInput('');
@@ -45,9 +52,9 @@ const ChatBot: React.FC<Props> = ({ formData, result, onUpdateForm, onTriggerAna
 
     try {
       const response = await sendChatMessage(
-        messages, 
-        input, 
-        formData, 
+        messages,
+        input,
+        formData,
         result
       );
 
@@ -55,8 +62,8 @@ const ChatBot: React.FC<Props> = ({ formData, result, onUpdateForm, onTriggerAna
       if (response.toolCalls) {
         response.toolCalls.forEach(call => {
           if (call.name === 'update_form_data' && call.args) {
-             console.log("Updating form via Chat:", call.args);
-             onUpdateForm(call.args as any);
+            console.log("Updating form via Chat:", call.args);
+            onUpdateForm(call.args as any);
           }
           if (call.name === 'trigger_analysis') {
             console.log("Triggering analysis via Chat");
@@ -79,13 +86,20 @@ const ChatBot: React.FC<Props> = ({ formData, result, onUpdateForm, onTriggerAna
     }
   };
 
+  const stripMarkdown = (text: string) =>
+    text
+      .replace(/```[\s\S]*?```/g, '') // code blocks
+      .replace(/[#*_`>-]/g, '')       // markdown chars
+      .trim();
+
+
   return (
     <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end">
-      
+
       {/* Chat Window */}
       {isOpen && (
         <div className="mb-4 w-[350px] sm:w-[400px] h-[500px] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col animate-fade-in-up overflow-hidden">
-          
+
           {/* Header */}
           <div className="bg-gradient-to-r from-indigo-600 to-violet-600 p-4 flex justify-between items-center text-white">
             <div className="flex items-center gap-2">
@@ -105,25 +119,15 @@ const ChatBot: React.FC<Props> = ({ formData, result, onUpdateForm, onTriggerAna
           {/* Messages */}
           <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50">
             {messages.map((msg, idx) => (
-              <div key={idx} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                <div 
-                  className={`max-w-[85%] p-3 rounded-2xl text-sm leading-relaxed shadow-sm ${
-                    msg.role === 'user' 
-                      ? 'bg-indigo-600 text-white rounded-tr-none' 
-                      : 'bg-white text-slate-700 border border-slate-200 rounded-tl-none'
-                  }`}
-                >
-                  {msg.text}
-                </div>
-              </div>
+              <AIMessage key={idx} text={msg.text} isUser={msg.role === 'user'} />
             ))}
             {loading && (
               <div className="flex justify-start">
-                 <div className="bg-white px-4 py-3 rounded-2xl rounded-tl-none border border-slate-200 shadow-sm flex gap-1 items-center">
-                    <span className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-bounce"></span>
-                    <span className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-bounce delay-100"></span>
-                    <span className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-bounce delay-200"></span>
-                 </div>
+                <div className="bg-white px-4 py-3 rounded-2xl rounded-tl-none border border-slate-200 shadow-sm flex gap-1 items-center">
+                  <span className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-bounce"></span>
+                  <span className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-bounce delay-100"></span>
+                  <span className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-bounce delay-200"></span>
+                </div>
               </div>
             )}
           </div>
@@ -139,7 +143,7 @@ const ChatBot: React.FC<Props> = ({ formData, result, onUpdateForm, onTriggerAna
                 placeholder="Ask about brand fit, risks..."
                 className="w-full pl-4 pr-10 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm"
               />
-              <button 
+              <button
                 onClick={handleSend}
                 disabled={!input.trim() || loading}
                 className="absolute right-2 top-2 p-1.5 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50 transition-colors"
@@ -148,7 +152,7 @@ const ChatBot: React.FC<Props> = ({ formData, result, onUpdateForm, onTriggerAna
               </button>
             </div>
             <div className="mt-2 text-[10px] text-center text-slate-400">
-               Powered by gemini-3-pro-preview
+              Powered by gemini-3-pro-preview
             </div>
           </div>
 
@@ -156,19 +160,18 @@ const ChatBot: React.FC<Props> = ({ formData, result, onUpdateForm, onTriggerAna
       )}
 
       {/* Trigger Button */}
-      <button 
+      <button
         onClick={() => setIsOpen(!isOpen)}
-        className={`group flex items-center gap-2 px-5 py-4 rounded-full shadow-lg transition-all transform hover:scale-105 active:scale-95 ${
-            isOpen ? 'bg-indigo-700 text-white' : 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white'
-        }`}
+        className={`group flex items-center gap-2 px-5 py-4 rounded-full shadow-lg transition-all transform hover:scale-105 active:scale-95 ${isOpen ? 'bg-indigo-700 text-white' : 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white'
+          }`}
       >
         {isOpen ? (
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path></svg>
         ) : (
-            <>
-             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"></path></svg>
-             <span className="font-bold text-sm">Consultant</span>
-            </>
+          <>
+            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"></path></svg>
+            <span className="font-bold text-sm">Consultant</span>
+          </>
         )}
       </button>
 

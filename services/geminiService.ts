@@ -192,100 +192,90 @@ export const suggestPartners = async (
   }
 };
 
-/**
- * Chat Bot Service
- */
-
 const updateFormDataTool: FunctionDeclaration = {
   name: "update_form_data",
-  description: "Updates the analysis form fields with information provided by the user.",
+  description: "Update form fields from user input",
   parameters: {
     type: Type.OBJECT,
     properties: {
-      brandA: { type: Type.STRING, description: "The primary brand name." },
-      brandB: { type: Type.STRING, description: "The partner brand name." },
-      scope: { type: Type.STRING, description: "The scope or type of collaboration." },
-      geography: { type: Type.STRING, description: "The geographic region." },
-      timeline: { type: Type.STRING, description: "The expected timeline." },
-    },
-  },
+      brandA: { type: Type.STRING },
+      brandB: { type: Type.STRING },
+      scope: { type: Type.STRING },
+      geography: { type: Type.STRING },
+      timeline: { type: Type.STRING }
+    }
+  }
 };
 
 const triggerAnalysisTool: FunctionDeclaration = {
   name: "trigger_analysis",
-  description: "Triggers the synergy analysis report generation when the user is ready.",
+  description: "Trigger the analysis generation",
   parameters: {
     type: Type.OBJECT,
     properties: {
-      confirm: { type: Type.BOOLEAN, description: "Set to true to trigger." },
-    },
-  },
+      confirm: { type: Type.BOOLEAN }
+    }
+  }
 };
+
+/* ------------------------------------------------------------------ */
+/* -------------------------- CHAT SERVICE --------------------------- */
+/* -------- (FUNCTION CALLING — NO SEARCH) --------------------------- */
+/* ------------------------------------------------------------------ */
 
 export const sendChatMessage = async (
   history: ChatMessage[],
   newMessage: string,
   currentContext: any,
   currentResult: AnalysisResult | null
-): Promise<{ text: string, toolCalls?: any[] }> => {
-  if (!process.env.API_KEY) {
+): Promise<{ text: string; toolCalls?: any[] }> => {
+  if (!process.env.GEMINI_API_KEY) {
     throw new Error("Gemini API Key is missing.");
   }
 
-  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
-  const model = "gemini-3-pro-preview"; // Use Pro for complex reasoning and conversation
+  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
-  // Convert app history to Gemini format
-  const contents = history.map(msg => ({
-    role: msg.role,
-    parts: [{ text: msg.text }]
+  const contents = history.map(m => ({
+    role: m.role,
+    parts: [{ text: m.text }]
   }));
-  
-  // Add the new message
+
   contents.push({
     role: "user",
     parts: [{ text: newMessage }]
   });
 
   const systemInstruction = `
-    You are SynergyAI's Senior Strategy Consultant.
-    
-    YOUR ROLE:
-    1. Assist users in defining a high-impact brand partnership.
-    2. Ask strategic questions to clarify Objectives, Audience Overlap, Risk Appetite, and Timeline.
-    3. If the user provides details about brands, scope, or geography, call the 'update_form_data' tool to update the UI.
-    4. If the user says they are ready to see the report/score, call the 'trigger_analysis' tool.
-    5. If an analysis result is already present, discuss the results, offer refinements, or answer questions about the risks/opportunities.
+You are SynergyAI’s Senior Strategy Consultant.
 
-    **DOMAIN EXPERTISE: F&B X FITNESS**
-    You have deep knowledge of the following success stories:
-    ${FITNESS_FNB_KNOWLEDGE_BASE}
-    
-    **MANDATORY SEARCH FOR CONTEXT:**
-    Use Google Search to fetch info about the brands the user mentions if you don't know them, so you can ask relevant questions.
+Responsibilities:
+1. Clarify brands, scope, geography, timeline
+2. Update UI via update_form_data
+3. Trigger analysis only when user confirms
+4. Discuss results if analysis exists
 
-    CURRENT APP STATE (CONTEXT):
-    ${JSON.stringify(currentContext)}
+Domain expertise:
+${FITNESS_FNB_KNOWLEDGE_BASE}
 
-    ${currentResult ? `CURRENT ANALYSIS RESULT: ${JSON.stringify(currentResult).slice(0, 2000)}...` : "Analysis has not been run yet."}
+Current Context:
+${JSON.stringify(currentContext)}
 
-    BEHAVIOR:
-    - Be professional, concise, and insightful.
-    - Do not list all parameters at once; have a natural conversation.
-    - If the user is unsure, offer suggestions based on industry trends.
-  `;
+${currentResult ? `Existing Result: ${JSON.stringify(currentResult).slice(0, 1500)}` : ""}
+`;
 
   const response = await ai.models.generateContent({
-    model,
+    model: "gemini-2.5-flash",
     contents,
     config: {
       systemInstruction,
-      tools: [{ functionDeclarations: [updateFormDataTool, triggerAnalysisTool], googleSearch: {} }],
+      tools: [{
+        functionDeclarations: [updateFormDataTool, triggerAnalysisTool]
+      }]
     }
   });
 
-  const toolCalls = response.functionCalls;
-  const text = response.text || "";
-
-  return { text, toolCalls };
+  return {
+    text: response.text || "",
+    toolCalls: response.functionCalls
+  };
 };
