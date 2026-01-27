@@ -150,8 +150,8 @@ const App: React.FC = () => {
         geography,
         timeline: timeline || "6 months", // Default to 6 months if empty
         weights: weightMap,
-        apiKey: process.env.API_KEY || 'd57e3d50-d953-4a74-97b6-ef4c748270ec',
-        tracxnKey: tKey
+        apiKey: process.env.GEMINI_API_KEY,
+        tracxnKey: process.env.TRACXN_API_KEY,
       };
 
       // 3. Call Gemini
@@ -175,9 +175,7 @@ const App: React.FC = () => {
     if (data.timeline) setTimeline(data.timeline);
   };
 
-  // console.log("API Key", process.env.API_KEY);
-  // console.log("Gemin API Key", process.env.GEMINI_API_KEY);
-  const tranxnAPIkey = process.env.TRAXN_API_KEY; 
+  const tranxnAPIkey = process.env.TRAXN_API_KEY;
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 font-sans selection:bg-indigo-100 selection:text-indigo-800">
@@ -334,7 +332,7 @@ const App: React.FC = () => {
                 </div>
 
                 {/* Tracxn API Key Input */}
-                <div className="pt-4 border-t border-slate-100">
+                {/* <div className="pt-4 border-t border-slate-100">
                     <div className="space-y-1">
                       <label className="text-xs font-semibold text-slate-500 uppercase flex items-center justify-between">
                         <span>Tracxn API Key</span>
@@ -356,7 +354,7 @@ const App: React.FC = () => {
                         Leave empty to rely on AI estimations for financials.
                       </p>
                     </div>
-                </div>
+                </div> */}
 
               </div>
             </div>
