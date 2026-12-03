@@ -65,7 +65,7 @@ export interface AnalysisRequest {
   geography: string;
   timeline: string;
   weights: Record<string, number>;
-  apiKey: string; // Gemini Key
+  apiKey?: string; // unused: Gemini key now lives server-side
   tracxnKey?: string;
 }
 

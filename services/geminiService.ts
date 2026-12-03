@@ -1,5 +1,19 @@
 
-import { GoogleGenAI, FunctionDeclaration, Type } from "@google/genai";
+import { FunctionDeclaration, Type } from "@google/genai";
+
+type GeminiProxyResponse = { text: string; functionCalls: any[] | null; groundingChunks: any[] | null };
+
+// All Gemini calls go through /api/gemini so the API key never reaches the browser.
+const callGemini = async (params: { model: string; contents: any; config?: any }): Promise<GeminiProxyResponse> => {
+  const res = await fetch("/api/gemini", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(params),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `AI request failed (${res.status}).`);
+  return data;
+};
 import { AnalysisRequest, AnalysisResult, ChatMessage } from "../types";
 import { DEFAULT_PARAMETERS, FITNESS_FNB_KNOWLEDGE_BASE } from "../constants";
 
@@ -8,14 +22,6 @@ export const generateAnalysis = async (
   brandAData: any, 
   brandBData: any
 ): Promise<AnalysisResult> => {
-
-  console.log("Gemin API Key", process.env.GEMINI_API_KEY);
-  
-  if (!process.env.GEMINI_API_KEY) {
-    throw new Error("Gemini API Key is missing.");
-  };
-
-  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
   const systemPrompt = `
     You are a senior strategy consultant specializing in brand partnerships, go-to-market and commercial strategy.
@@ -93,7 +99,7 @@ export const generateAnalysis = async (
     }
   `;
 
-  const response = await ai.models.generateContent({
+  const response = await callGemini({
     model: 'gemini-2.5-flash',
     contents: systemPrompt,
     config: {
@@ -124,7 +130,7 @@ export const generateAnalysis = async (
   }
 
   // Extract grounding metadata sources
-  const groundingChunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks;
+  const groundingChunks = response.groundingChunks;
   
   if (groundingChunks && Array.isArray(groundingChunks)) {
     const webSources = groundingChunks
@@ -144,12 +150,6 @@ export const suggestPartners = async (
   geography: string,
   timeline: string
 ): Promise<Array<{ name: string; rationale: string }>> => {
-  if (!process.env.API_KEY) {
-    throw new Error("Gemini API Key is missing.");
-  }
-
-  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
-
   const prompt = `
     You are a strategic brand partnerships consultant.
     Client Brand: ${brandA}
@@ -171,7 +171,7 @@ export const suggestPartners = async (
     ]
   `;
 
-  const response = await ai.models.generateContent({
+  const response = await callGemini({
     model: 'gemini-2.5-flash',
     contents: prompt,
     config: {
@@ -229,12 +229,6 @@ export const sendChatMessage = async (
   currentContext: any,
   currentResult: AnalysisResult | null
 ): Promise<{ text: string; toolCalls?: any[] }> => {
-  if (!process.env.GEMINI_API_KEY) {
-    throw new Error("Gemini API Key is missing.");
-  }
-
-  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-
   const contents = history.map(m => ({
     role: m.role,
     parts: [{ text: m.text }]
@@ -263,7 +257,7 @@ ${JSON.stringify(currentContext)}
 ${currentResult ? `Existing Result: ${JSON.stringify(currentResult).slice(0, 1500)}` : ""}
 `;
 
-  const response = await ai.models.generateContent({
+  const response = await callGemini({
     model: "gemini-2.5-flash",
     contents,
     config: {
@@ -276,6 +270,6 @@ ${currentResult ? `Existing Result: ${JSON.stringify(currentResult).slice(0, 150
 
   return {
     text: response.text || "",
-    toolCalls: response.functionCalls
+    toolCalls: response.functionCalls ?? undefined
   };
 };

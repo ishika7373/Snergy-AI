@@ -150,8 +150,6 @@ const App: React.FC = () => {
         geography,
         timeline: timeline || "6 months", // Default to 6 months if empty
         weights: weightMap,
-        apiKey: process.env.GEMINI_API_KEY,
-        tracxnKey: process.env.TRACXN_API_KEY,
       };
 
       // 3. Call Gemini
@@ -175,7 +173,6 @@ const App: React.FC = () => {
     if (data.timeline) setTimeline(data.timeline);
   };
 
-  const tranxnAPIkey = process.env.TRAXN_API_KEY;
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 font-sans selection:bg-indigo-100 selection:text-indigo-800">
@@ -341,7 +338,7 @@ const App: React.FC = () => {
                       <div className="relative">
                         <input 
                           type="password" 
-                          value={tranxnAPIkey}
+                          value={tracxnApiKey}
                           onChange={(e) => setTracxnApiKey(e.target.value)}
                           className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm font-mono pl-8"
                           placeholder="Paste Tracxn API Key (Optional)"
