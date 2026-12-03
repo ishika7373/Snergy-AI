@@ -2,7 +2,6 @@ import { BrandData } from "../types";
 
 export const fetchBrandData = async (brandName: string, apiKey: string): Promise<any> => {
   
-  console.log("Tracxn API Key", apiKey);
   if (!apiKey) {
     console.warn("No Tracxn API key provided. Skipping fetch.");
     return null;
